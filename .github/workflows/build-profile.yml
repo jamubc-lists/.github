@@ -1,0 +1,45 @@
+name: Build profile
+
+on:
+  schedule:
+    - cron: "41 * * * *" # hourly
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - profile/README.md
+      - .github/workflows/build-profile.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-profile
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/lists
+          path: index
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+      - name: Build the list of lists
+        run: node index/build-index.mjs --recent --readme profile/README.md
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Commit changes
+        run: |
+          if git diff --quiet; then
+            echo "Profile is up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update profile"
+          git push
